@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الطقس المتطور - المتكامل</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #050b14;
+            --card-bg: rgba(10, 20, 30, 0.85);
+            --text-color: #e0e0e0;
+            --accent-color: #4fc3f7;
+            --btn-bg: rgba(0, 0, 0, 0.3);
+            --btn-border: #4fc3f7;
+            --cloud-color: #2c3e50;
+            --rain-color: rgba(174, 194, 224, 0.6);
+            --table-text: #ffffff; 
+        }
+
+        body.light-mode {
+            --bg-color: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+            --card-bg: rgba(255, 255, 255, 0.9);
+            --text-color: #0a2342;
+            --accent-color: #01579b;
+            --btn-bg: #01579b;
+            --btn-border: #01417a;
+            --cloud-color: #ffffff;
+            --rain-color: rgba(0, 123, 255, 0.4); 
+            --table-text: #050b14;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--bg-color);
+            overflow-x: hidden; color: var(--text-color);
+            transition: background 1s ease, color 0.3s ease;
+        }
+
+        /* --- تصميم شاشة المقدمة المضافة --- */
+        #intro-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #050b14; /* خلفية داكنة للمقدمة */
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 9999;
+            transition: opacity 1s ease, transform 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #intro-screen.fade-out {
+            opacity: 0;
+            transform: scale(1.5);
+            pointer-events: none;
+        }
+
+        .intro-content { text-align: center; }
+
+        .intro-title {
+            font-size: clamp(2rem, 8vw, 4rem);
+            color: #4fc3f7;
+            text-shadow: 0 0 20px #4fc3f7;
+            margin-bottom: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        .intro-subtitle {
+            font-size: clamp(1rem, 4vw, 1.8rem);
+            color: #ffffff;
+            letter-spacing: 5px;
+            opacity: 0.8;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+        /* --- نهاية تصميم المقدمة --- */
+
+        .top-controls { position: fixed; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 3000; }
+        .left-controls { position: fixed; top: 20px; left: 20px; z-index: 3000; display: flex; gap: 10px; }
+
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content {
+            display: none; position: absolute; background: var(--card-bg);
+            min-width: 160px; box-shadow: 0px 8px 16px rgba(0,0,0,0.2);
+            z-index: 3001; border-radius: 15px; overflow: hidden; backdrop-filter: blur(10px);
+            border: 1px solid var(--accent-color); top: 100%; right: 0;
+        }
+        .dropdown-content button {
+            color: var(--text-color); padding: 12px 16px; text-decoration: none;
+            display: block; background: transparent; border: none; width: 100%;
+            text-align: right; cursor: pointer; transition: 0.3s;
+            font-weight: bold;
+        }
+        .dropdown-content button:hover { background: var(--accent-color); color: #fff; }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        .btn {
+            background: var(--btn-bg); border: 1px solid var(--btn-border);
+            color: var(--accent-color); padding: 10px 20px; border-radius: 50px;
+            cursor: pointer; font-weight: bold; backdrop-filter: blur(10px);
+            transition: 0.3s; white-space: nowrap;
+        }
+        body.light-mode .btn { color: #ffffff; }
+
+        .btn:hover { background: var(--accent-color); color: white; transform: scale(1.05); }
+
+        .card {
+            position: relative; z-index: 100; background: var(--card-bg); padding: 35px;
+            border-radius: 35px; box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+            backdrop-filter: blur(25px); border: 1px solid rgba(255,255,255,0.2);
+            max-width: 500px; width: 85%; text-align: center;
+            transition: 0.5s ease;
+            margin: 20px auto;
+            color: var(--text-color);
+        }
+
+        .hidden { display: none; opacity: 0; transform: scale(0.9); }
+        #data-container { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+        #profile-img { 
+            width: clamp(120px, 35vw, 180px); height: clamp(120px, 35vw, 180px);
+            border-radius: 50%; border: 5px solid var(--accent-color); 
+            margin-bottom: 15px; object-fit: cover; box-shadow: 0 0 25px var(--accent-color);
+        }
+
+        .level-table {
+            width: 100%; border-collapse: separate; border-spacing: 0;
+            margin-top: 15px; border-radius: 15px; overflow: hidden;
+            background: rgba(0, 0, 0, 0.05); border: 1px solid var(--accent-color);
+        }
+        .level-table th { background: var(--accent-color); color: #ffffff; padding: 12px; }
+        .level-table td { 
+            padding: 10px; 
+            border-bottom: 1px solid rgba(0, 0, 0, 0.1); 
+            color: var(--text-color);
+            font-weight: 500;
+        }
+
+        .cloud {
+            position: absolute; width: 180px; height: 60px;
+            background: var(--cloud-color); border-radius: 100px;
+            filter: blur(1px); opacity: 0.8;
+            animation: moveClouds var(--duration) linear infinite;
+            z-index: 5; cursor: pointer;
+        }
+        .cloud::before, .cloud::after { content: ''; position: absolute; background: inherit; border-radius: 50%; }
+        .cloud::before { width: 80px; height: 80px; top: -40px; left: 25px; }
+        .cloud::after { width: 100px; height: 100px; top: -50px; right: 25px; }
+        @keyframes moveClouds { from { left: -250px; } to { left: 105vw; } }
+
+        .raindrop { position: absolute; background: var(--rain-color); width: 2px; height: 25px; pointer-events: none; animation: fall linear forwards; z-index: 2; }
+        @keyframes fall { to { transform: translateY(110vh); opacity: 0; } }
+
+        .lightning-segment { position: absolute; background: #fff; width: 3px; z-index: 1000; filter: drop-shadow(0 0 10px #fff); transform-origin: top center; pointer-events: none; }
+        .flash-active { animation: flashAnim 0.1s ease-out; }
+        @keyframes flashAnim { 0%, 100% { background: transparent; } 50% { background: rgba(255,255,255,0.2); } }
+
+        .achievements-icons { display: flex; justify-content: space-around; margin: 25px 0; gap: 15px; flex-wrap: wrap; }
+        .achievements-icons a { 
+            font-size: 45px; text-decoration: none; color: var(--accent-color);
+            display: flex; flex-direction: column; align-items: center; transition: 0.3s;
+        }
+        .achievements-icons a:hover { transform: translateY(-10px); filter: drop-shadow(0 0 10px var(--accent-color)); }
+        .achievements-icons span { font-size: 14px; font-weight: bold; margin-top: 5px; color: var(--text-color); }
+        
+        .accent-text { color: var(--accent-color); font-weight: bold; }
+    </style>
+</head>
+<body class="dark-mode">
+
+    <div id="intro-screen">
+        <div class="intro-content">
+            <h1 class="intro-title">مشروع للحاسب</h1>
+            <p class="intro-subtitle">بروفايل</p>
+        </div>
+    </div>
+
+    <div class="top-controls">
+        <div class="dropdown">
+            <button class="btn" id="lang-btn-main">🌐 الترجمة إلى اللغات</button>
+            <div class="dropdown-content">
+                <button onclick="changeLang('ar')">العربية</button>
+                <button onclick="changeLang('en')">English (إنجليزي)</button>
+                <button onclick="changeLang('zh')">中文 (صيني)</button>
+                <button onclick="changeLang('hi')">हिन्दी (هندي)</button>
+            </div>
+        </div>
+        <button id="theme-btn" class="btn" onclick="toggleTheme()">☀️ سماء النهار</button>
+    </div>
+
+    <div class="left-controls" id="nav-container">
+        <button class="btn nav-item" data-trans="nav-data" onclick="showSection('personal-info-section')">📝 البيانات</button>
+        <button class="btn nav-item" data-trans="nav-ach" onclick="showSection('achievements-section')">🏆 الإنجازات</button>
+        <button class="btn nav-item" data-trans="nav-shop" onclick="showSection('shop-section')">🛒 المتجر</button>
+        <button class="btn nav-item" data-trans="nav-con" onclick="showSection('contact-section')">🔗 التواصل</button>
+        <button class="btn nav-item" data-trans="nav-lvl" onclick="showSection('level-section')">📊 المستوى</button>
+    </div>
+
+    <div id="clouds-container"></div>
+
+    <div class="card" id="main-section">
+        <div id="data-container" data-trans="loading"> جاري تحميل البيانات... </div>
+    </div>
+
+    <div class="card hidden" id="personal-info-section">
+        <h3 id="info-title" class="accent-text" data-trans="info-title">📝 البيانات الشخصية</h3>
+        <table class="level-table">
+            <tr>
+                <th data-trans="table-field">المجال</th>
+                <th data-trans="table-val">المعلومة</th>
+            </tr>
+            <tr>
+                <td data-trans="field-age">العمر</td>
+                <td>16</td>
+            </tr>
+            <tr>
+                <td data-trans="field-school">المدرسة</td>
+                <td data-trans="val-school">ثانوية الموهوبين</td>
+            </tr>
+            <tr>
+                <td data-trans="field-grade">الصف</td>
+                <td data-trans="val-grade">أول ثانوي</td>
+            </tr>
+        </table>
+        <button class="btn back-btn" style="margin-top:20px" onclick="showSection('main-section')" data-trans="back">⬅️ عودة</button>
+    </div>
+
+    <div class="card hidden" id="achievements-section">
+        <h3 id="ach-title" class="accent-text" data-trans="ach-title">🏆 الإنجازات الشخصية</h3>
+        <div class="achievements-icons" id="achievements-container"></div>
+        <button class="btn back-btn" onclick="showSection('main-section')" data-trans="back">⬅️ عودة</button>
+    </div>
+
+    <div class="card hidden" id="shop-section">
+        <h3 id="shop-title" class="accent-text" data-trans="shop-title">🛒 متجر الخدمات</h3>
+        <table class="level-table">
+            <thead>
+                <tr>
+                    <th data-trans="shop-item">الشيء</th>
+                    <th data-trans="shop-price">سعر البرمجة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td data-trans="pc">الحاسوب</td>
+                    <td>200</td>
+                </tr>
+                <tr>
+                    <td data-trans="computer">الكمبيوتر</td>
+                    <td>250</td>
+                </tr>
+                <tr>
+                    <td data-trans="mobile">الجوال</td>
+                    <td>200</td>
+                </tr>
+            </tbody>
+        </table>
+        <button class="btn back-btn" style="margin-top:20px" onclick="showSection('main-section')" data-trans="back">⬅️ عودة</button>
+    </div>
+
+    <div class="card hidden" id="level-section">
+        <h3 id="lvl-title" class="accent-text" data-trans="lvl-title">📊 جدول المستويات</h3>
+        <div id="level-table-container"></div>
+        <button class="btn back-btn" style="margin-top:20px" onclick="showSection('main-section')" data-trans="back">⬅️ عودة</button>
+    </div>
+
+    <div class="card hidden" id="contact-section">
+        <h3 id="con-title" class="accent-text" data-trans="con-title">🔗 قنوات التواصل</h3>
+        <div class="achievements-icons">
+            <a id="youtube-link" href="#" target="_blank" style="color:#FF0000"><i class="fab fa-youtube"></i><span class="social-text" data-trans="yt">يوتيوب</span></a>
+            <a id="snapchat-link" href="#" target="_blank" style="color:#e6e600"><i class="fab fa-snapchat"></i><span class="social-text" data-trans="snap">سناب شات</span></a>
+        </div>
+        <button class="btn back-btn" onclick="showSection('main-section')" data-trans="back">⬅️ عودة</button>
+    </div>
+
+    <script>
+        // كود التحكم في شاشة المقدمة
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const intro = document.getElementById('intro-screen');
+                intro.classList.add('fade-out');
+                setTimeout(() => intro.remove(), 1000); 
+            }, 3000);
+        });
+
+        const profileUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTYgnIhOnbJ6xHcnHS_w7EP_wqE3vNIZqwxCvJ0ywJVNOk02rNj4m9MJDSz3gc6ZlY6IbeqUgaQ2fyp/pub?gid=0&single=true&output=csv';
+        const levelUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTYgnIhOnbJ6xHcnHS_w7EP_wqE3vNIZqwxCvJ0ywJVNOk02rNj4m9MJDSz3gc6ZlY6IbeqUgaQ2fyp/pub?gid=1388390928&single=true&output=csv';
+        const dataUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTYgnIhOnbJ6xHcnHS_w7EP_wqE3vNIZqwxCvJ0ywJVNOk02rNj4m9MJDSz3gc6ZlY6IbeqUgaQ2fyp/pub?gid=679704760&single=true&output=csv';
+        const contactUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTYgnIhOnbJ6xHcnHS_w7EP_wqE3vNIZqwxCvJ0ywJVNOk02rNj4m9MJDSz3gc6ZlY6IbeqUgaQ2fyp/pub?gid=1115684075&single=true&output=csv';
+
+        let pData = { achievements: [] };
+        let currentLang = 'ar';
+
+        const translations = {
+            ar: {
+                "nav-data": "📝 البيانات", "nav-ach": "🏆 الإنجازات", "nav-con": "🔗 التواصل", "nav-lvl": "📊 المستوى", "nav-shop": "🛒 المتجر",
+                "back": "⬅️ عودة", "info-title": "📝 البيانات الشخصية", "ach-title": "🏆 الإنجازات الشخصية", "shop-title": "🛒 متجر الخدمات",
+                "lvl-title": "📊 جدول المستويات", "con-title": "🔗 قنوات التواصل", "table-field": "المجال",
+                "table-val": "المعلومة", "field-age": "العمر", "field-school": "المدرسة", "field-grade": "الصف",
+                "val-school": "ثانوية الموهوبين", "val-grade": "أول ثانوي", "yt": "يوتيوب", "snap": "سناب شات",
+                "loading": "جاري تحميل البيانات...", "loc-label": "📍 السكن", "bio-label": "✨ الوصف",
+                "skill": "المهارة", "level": "المستوى", "link": "رابط", "main-lang-btn": "🌐 الترجمة إلى اللغات",
+                "shop-item": "الشيء", "shop-price": "سعر البرمجة", "pc": "الحاسوب", "computer": "الكمبيوتر", "mobile": "الجوال"
+            },
+            en: {
+                "nav-data": "📝 Info", "nav-ach": "🏆 Achievements", "nav-con": "🔗 Contact", "nav-lvl": "📊 Level", "nav-shop": "🛒 Shop",
+                "back": "Back ⬅️", "info-title": "📝 Personal Info", "ach-title": "🏆 Personal Achievements", "shop-title": "🛒 Service Shop",
+                "lvl-title": "📊 Levels Table", "con-title": "🔗 Contact Channels", "table-field": "Field",
+                "table-val": "Value", "field-age": "Age", "field-school": "School", "field-grade": "Grade",
+                "val-school": "Gifted School", "val-grade": "1st Secondary", "yt": "YouTube", "snap": "Snapchat",
+                "loading": "Loading...", "loc-label": "📍 Location", "bio-label": "✨ Bio",
+                "skill": "Skill", "level": "Level", "link": "Link", "main-lang-btn": "🌐 Languages",
+                "shop-item": "Item", "shop-price": "Price", "pc": "PC", "computer": "Computer", "mobile": "Mobile"
+            },
+            zh: {
+                "nav-data": "📝 数据", "nav-ach": "🏆 成就", "nav-con": "🔗 联系", "nav-lvl": "📊 等级", "nav-shop": "🛒 商店",
+                "back": "⬅️ 返回", "info-title": "📝 个人信息", "ach-title": "🏆 个人成就", "shop-title": "🛒 商店",
+                "lvl-title": "📊 等级表", "con-title": "🔗 联系渠道", "table-field": "领域",
+                "table-val": "值", "field-age": "年龄", "field-school": "学校", "field-grade": "年级",
+                "val-school": "天才学校", "val-grade": "高一", "yt": "YouTube", "snap": "Snapchat",
+                "loading": "正在加载...", "loc-label": "📍 地点", "bio-label": "✨ 简介",
+                "skill": "技能", "level": "等级", "link": "链接", "main-lang-btn": "🌐 语言",
+                "shop-item": "项目", "shop-price": "价格", "pc": "电脑", "computer": "电脑", "mobile": "手机"
+            },
+            hi: {
+                "nav-data": "📝 डेटा", "nav-ach": "🏆 उपलब्धियां", "nav-con": "🔗 संपर्क", "nav-lvl": "📊 स्तर", "nav-shop": "🛒 दुकान",
+                "back": "⬅️ वापस", "info-title": "📝 व्यक्तिगत जानकारी", "ach-title": "🏆 व्यक्तिगत उपलब्धियां", "shop-title": "🛒 सेवा की दुकान",
+                "lvl-title": "📊 स्तर तालिका", "con-title": "🔗 संपर्क चैनल", "table-field": "क्षेत्र",
+                "table-val": "मूल्य", "field-age": "आयु", "field-school": "स्कूल", "field-grade": "ग्रेड",
+                "val-school": "प्रतिभाशाली स्कूल", "val-grade": "प्रथम माध्यमिक", "yt": "YouTube", "snap": "Snapchat",
+                "loading": "डेटा लोड हो रहा है...", "loc-label": "📍 स्थान", "bio-label": "✨ जैव",
+                "skill": "कौशल", "level": "स्तर", "link": "लिंक", "main-lang-btn": "🌐 भाषाएं",
+                "shop-item": "वस्तु", "shop-price": "कीमत", "pc": "पीसी", "computer": "कंप्यूटर", "mobile": "मोबाइल"
+            }
+        };
+
+        function changeLang(lang) {
+            currentLang = lang;
+            document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            document.documentElement.lang = lang;
+            
+            document.querySelectorAll('[data-trans]').forEach(el => {
+                const key = el.getAttribute('data-trans');
+                if (translations[lang][key]) el.innerText = translations[lang][key];
+            });
+
+            document.getElementById('lang-btn-main').innerText = translations[lang]["main-lang-btn"];
+
+            renderProfile(); 
+            renderTable(); 
+            renderAchievements();
+            
+            const isLight = document.body.classList.contains('light-mode');
+            const themeBtn = document.getElementById('theme-btn');
+            if(lang === 'ar') themeBtn.innerText = isLight ? "⛈️ عاصفة ليلية" : "☀️ سماء النهار";
+            else themeBtn.innerText = isLight ? "⛈️ Night Storm" : "☀️ Day Sky";
+        }
+
+        function showSection(id) {
+            document.querySelectorAll('.card').forEach(c => c.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById('nav-container').style.display = (id === 'main-section') ? 'flex' : 'none';
+        }
+
+        async function fetchAllData() {
+            try {
+                const [resProfile, resLevel, resData, resContact] = await Promise.all([
+                    fetch(profileUrl).then(r => r.text()), fetch(levelUrl).then(r => r.text()),
+                    fetch(dataUrl).then(r => r.text()), fetch(contactUrl).then(r => r.text())
+                ]);
+                pData.profile = resProfile.split('\n').map(r => r.split(','));
+                pData.levels = resLevel.split('\n').map(r => r.split(','));
+                const dRows = resData.split('\n').map(r => r.split(','));
+                pData.achievements = [dRows[1][3], dRows[2][3], dRows[3][3]];
+                const cRows = resContact.split('\n').map(r => r.split(','));
+                document.getElementById('youtube-link').href = cRows[3][1].trim();
+                document.getElementById('snapchat-link').href = cRows[4][1].trim();
+                changeLang(currentLang);
+            } catch (e) { console.error("Error loading data:", e); }
+        }
+
+        function renderProfile() {
+            if(!pData.profile) return;
+            const rows = pData.profile;
+            const t = translations[currentLang];
+            document.getElementById('data-container').innerHTML = `
+                <img id="profile-img" src="${rows[1][1].trim()}" alt="Profile">
+                <h2>${rows[2][1]}</h2>
+                <p><span class="accent-text">${t['loc-label']}:</span> ${rows[3][1]}</p>
+                <p><span class="accent-text">${t['bio-label']}:</span> ${rows[4][1]}</p>`;
+        }
+
+        function renderTable() {
+            if(!pData.levels) return;
+            const rows = pData.levels;
+            const t = translations[currentLang];
+            let lHtml = `<table class="level-table"><tr><th>${t['skill']}</th><th>${t['level']}</th></tr>`;
+            for(let i=1; i<rows.length; i++) if(rows[i][0]) lHtml += `<tr><td>${rows[i][0]}</td><td>${rows[i][1]}</td></tr>`;
+            document.getElementById('level-table-container').innerHTML = lHtml + `</table>`;
+        }
+
+        function renderAchievements() {
+            if(!pData.achievements) return;
+            const icons = ['fa-award', 'fa-certificate', 'fa-star'];
+            const t = translations[currentLang];
+            document.getElementById('achievements-container').innerHTML = pData.achievements.map((link, i) => {
+                let url = link.trim().startsWith('http') ? link.trim() : 'https://' + link.trim();
+                return `<a href="${url}" target="_blank"><i class="fas ${icons[i]}"></i><span>${t['link']} ${i+1}</span></a>`;
+            }).join('');
+        }
+
+        function createDrop() {
+            const drop = document.createElement('div');
+            drop.className = 'raindrop';
+            drop.style.left = Math.random() * window.innerWidth + 'px';
+            drop.style.top = '-20px';
+            document.body.appendChild(drop);
+            setTimeout(() => drop.remove(), 1000);
+        }
+
+        function createLocalDrop(x, y) {
+            const drop = document.createElement('div');
+            drop.className = 'raindrop';
+            const randomX = x + (Math.random() - 0.5) * 150; 
+            drop.style.left = randomX + 'px'; drop.style.top = y + 'px';
+            document.body.appendChild(drop);
+            setTimeout(() => drop.remove(), 1000);
+        }
+
+        function createLightning(x, y) {
+            document.body.classList.add('flash-active');
+            setTimeout(() => document.body.classList.remove('flash-active'), 100);
+            let curX = x, curY = y;
+            for (let i = 0; i < 10; i++) {
+                const seg = document.createElement('div');
+                seg.className = 'lightning-segment';
+                const h = Math.random() * 50 + 20, ang = (Math.random() - 0.5) * 60;
+                seg.style.left = curX + 'px'; seg.style.top = curY + 'px';
+                seg.style.height = h + 'px'; seg.style.transform = `rotate(${ang}deg)`;
+                document.body.appendChild(seg);
+                curX += Math.sin(ang * Math.PI / 180) * h; curY += Math.cos(ang * Math.PI / 180) * h;
+                setTimeout(() => seg.remove(), 150 + (i * 20));
+            }
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('light-mode');
+            const isLight = document.body.classList.contains('light-mode');
+            const themeBtn = document.getElementById('theme-btn');
+            if(currentLang === 'ar') themeBtn.innerText = isLight ? "⛈️ عاصفة ليلية" : "☀️ سماء النهار";
+            else themeBtn.innerText = isLight ? "⛈️ Night Storm" : "☀️ Day Sky";
+        }
+
+        function initWeather() {
+            const container = document.getElementById('clouds-container');
+            for (let i = 0; i < 8; i++) {
+                const cloud = document.createElement('div');
+                cloud.className = 'cloud';
+                cloud.style.top = (Math.random() * 45) + '%';
+                cloud.style.setProperty('--duration', (Math.random() * 15 + 15) + 's');
+                cloud.style.animationDelay = (Math.random() * -20) + 's';
+                
+                cloud.onclick = (e) => { 
+                    if(!document.body.classList.contains('light-mode')) {
+                        createLightning(e.clientX, e.clientY);
+                    } else {
+                        for(let j=0; j<60; j++) {
+                            setTimeout(() => createLocalDrop(e.clientX, e.clientY), j * 10);
+                        }
+                    }
+                };
+
+                cloud.onmouseenter = (e) => {
+                    if(document.body.classList.contains('light-mode')) {
+                        for(let j=0; j<40; j++) setTimeout(() => createLocalDrop(e.clientX, e.clientY), j * 15);
+                    }
+                };
+                container.appendChild(cloud);
+            }
+            setInterval(createDrop, 50);
+        }
+
+        initWeather(); fetchAllData();
+    </script>
+</body>
+</html>
